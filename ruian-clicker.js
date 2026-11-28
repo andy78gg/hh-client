@@ -2,9 +2,10 @@
  * Ruian 连点器（auto clicker）
  *
  *   C          总开关（默认关，按一下开、再按一下关，刷新后记住）
- *   按住左键    以 43 CPS 补点
+ *   按住左键    按 43 CPS 的节奏补点
  *   按住右键    同上；左右独立，两个都按住就两个都点
- *   间隔抖动    ±30%：每一下的间隔都在 43 CPS 的基准上下随机浮动，不是死板的节拍器
+ *   CPS 跳动    目标速率每秒重新取一次，在 43 CPS 上下浮动 30%（约 30～56 CPS），
+ *              同一秒里每一下的间隔再抖 ±6%；一分钟平均下来还是 43
  *
  * 只在真正进了游戏（指针锁在画布上、页面没被切走）时补点，所以开背包、聊天、按 Esc、
  * 切到别的窗口都不会误点。自己发出去的点击不会被当成"玩家按下的键"（只认 isTrusted），
@@ -16,23 +17,26 @@
  *
  * 计时：不是"点完再等 23ms"（那样在 Windows 上会被 15.6ms 的计时器精度取整成 31ms，
  * 只有 32 CPS），而是记下每一下"应该"在什么时候点，到点就点；计时器和下一帧各盯一遍，
- * 所以哪怕计时器被系统取整，平均频率也还是 43 CPS，抖动也还在。
+ * 所以哪怕计时器被系统取整，平均频率也还是准的。
  */
 (() => {
   "use strict";
 
-  /** 目标点击频率（每秒）。 */
+  /** 基准频率（每秒）。 */
   const CPS = 43;
-  /** 间隔随机浮动幅度：±30%。 */
-  const JITTER = 0.3;
+  /** 目标速率每秒重取一次：在 CPS ±30% 里浮动。 */
+  const RATE_SPREAD = 0.3;
+  /** 这个目标用多久再换（毫秒），换的时机也抖 ±15%，别像节拍器。 */
+  const BLOCK_MS = 1000;
+  const BLOCK_JITTER = 0.15;
+  /** 同一段节奏里，每一下的间隔再抖 ±6%，免得机械。 */
+  const CLICK_JITTER = 0.06;
   /** 开关按键（物理键位，不受输入法/键盘布局影响）。 */
   const TOGGLE_CODE = "KeyC";
-  const STORAGE_KEY = "ruian.clicker.v5";
+  const STORAGE_KEY = "ruian.clicker.v6";
   /** 左键、右键（DOM 的 button 值；中键 1 不管）。 */
   const LEFT = 0;
   const RIGHT = 2;
-  /** 43 CPS 的基准间隔，约 23.26 ms。 */
-  const GAP = 1000 / CPS;
   /** 落后超过这么多毫秒就不再补点，重新对齐（标签页卡住过之后别一口气补一大串）。 */
   const RESYNC_MS = 50;
 
@@ -59,8 +63,8 @@
 
   /** 真的按住没松的键（0 左、2 右）。 */
   const held = new Set();
-  /** 每个键下一次该点的时间（performance.now() 的毫秒）。 */
-  const dueAt = new Map();
+  /** 每个键的节奏：due 下一次该点的时间，target 当前目标 CPS，until 这个目标用到什么时候。 */
+  const pace = new Map();
   /** 等待中的计时器 / 下一帧，0 表示没排。 */
   let timer = 0;
   let frame = 0;
@@ -73,10 +77,15 @@
     }
   }
 
-  /** 下一次点击的间隔：43 CPS 的基准 ± 30%，每次都重新随机。 */
-  function nextGap() {
-    const spread = GAP * JITTER;
-    return GAP + (Math.random() * 2 - 1) * spread;
+  /** 换一个目标速率：CPS ±30%，并决定这个目标用多久。 */
+  function roll(entry, now) {
+    entry.target = CPS * (1 + (Math.random() * 2 - 1) * RATE_SPREAD);
+    entry.until = now + BLOCK_MS * (1 + (Math.random() * 2 - 1) * BLOCK_JITTER);
+  }
+
+  /** 按当前目标算下一下的间隔，再抖 ±6%。 */
+  function gapFor(entry) {
+    return (1000 / entry.target) * (1 + (Math.random() * 2 - 1) * CLICK_JITTER);
   }
 
   /**
@@ -106,33 +115,37 @@
       frame = 0;
     }
     if (!state.on || !live()) {
-      dueAt.clear();
+      pace.clear();
       return;
     }
     const now = performance.now();
-    for (const [button, due] of [...dueAt]) {
+    for (const [button, entry] of [...pace]) {
       if (!held.has(button)) {
-        dueAt.delete(button);
+        pace.delete(button);
         continue;
       }
-      if (now < due) {
+      if (now < entry.due) {
         continue;
       }
       fire(button);
-      const next = due + nextGap();
-      dueAt.set(button, now - next > RESYNC_MS ? now + nextGap() : next);
+      if (now >= entry.until) {
+        roll(entry, now);
+        paint();
+      }
+      const next = entry.due + gapFor(entry);
+      entry.due = now - next > RESYNC_MS ? now + gapFor(entry) : next;
     }
     schedule();
   }
 
   /** 盯住最早的那一下：计时器管准头，下一帧兜底（计时器被系统取整时靠它跟上）。 */
   function schedule() {
-    if (timer !== 0 || frame !== 0 || !state.on || !live() || dueAt.size === 0) {
+    if (timer !== 0 || frame !== 0 || !state.on || !live() || pace.size === 0) {
       return;
     }
     let earliest = Infinity;
-    for (const due of dueAt.values()) {
-      earliest = Math.min(earliest, due);
+    for (const entry of pace.values()) {
+      earliest = Math.min(earliest, entry.due);
     }
     timer = setTimeout(flush, Math.max(0, earliest - performance.now()));
     if (raf !== null) {
@@ -142,15 +155,20 @@
 
   /** 开始给这个键补点（已经排上就不动）。 */
   function press(button) {
-    if (!state.on || !live() || dueAt.has(button)) {
+    if (!state.on || !live() || pace.has(button)) {
       return;
     }
-    dueAt.set(button, performance.now() + nextGap());
+    const now = performance.now();
+    const entry = { due: 0, target: CPS, until: 0 };
+    roll(entry, now);
+    entry.due = now + gapFor(entry);
+    pace.set(button, entry);
+    paint();
     schedule();
   }
 
   function release(button) {
-    dueAt.delete(button);
+    pace.delete(button);
   }
 
   /**
@@ -179,17 +197,18 @@
       caf(frame);
       frame = 0;
     }
-    dueAt.clear();
+    pace.clear();
     held.clear();
   }
 
   /** 彻底停：补点、按住记录都清掉，再给游戏补一对松开。 */
   function stopAll() {
-    const wasActive = dueAt.size > 0;
+    const wasActive = pace.size > 0;
     halt();
     if (wasActive) {
       releaseButtons();
     }
+    paint();
   }
 
   function setOn(on) {
@@ -228,6 +247,7 @@
       }
       held.delete(event.button);
       release(event.button);
+      paint();
     },
     true,
   );
@@ -236,9 +256,13 @@
   document.addEventListener("pointerlockchange", () => {
     if (!live()) {
       halt();
+      paint();
     }
   });
-  window.addEventListener("blur", halt);
+  window.addEventListener("blur", () => {
+    halt();
+    paint();
+  });
 
   // --- 开关 ---
 
@@ -263,7 +287,7 @@
     setOn(!state.on);
   });
 
-  // --- 状态角标（只在开着的时候显示） ---
+  // --- 状态角标（只在开着的时候显示，顺便把当前目标速率显示出来，一眼能看出在跳） ---
 
   const chip = document.createElement("div");
   chip.id = "ruian-clicker-chip";
@@ -272,9 +296,21 @@
   chip.setAttribute("aria-live", "polite");
   document.body.appendChild(chip);
 
+  /** 现在正在用的目标速率；没在点时是基准值。 */
+  function currentTarget() {
+    for (const entry of pace.values()) {
+      return entry.target;
+    }
+    return CPS;
+  }
+
   function paint() {
-    chip.textContent = `连点器 开 · ${CPS} CPS`;
-    chip.hidden = !state.on;
+    if (!state.on) {
+      chip.hidden = true;
+      return;
+    }
+    chip.textContent = `连点器 开 · 目标 ${Math.round(currentTarget())} CPS`;
+    chip.hidden = false;
   }
 
   paint();
@@ -282,10 +318,11 @@
   // 调试用：控制台里 ruianClicker 看当前状态，ruianClicker.on()/off() 手动开关。
   window.ruianClicker = {
     cps: CPS,
-    jitter: JITTER,
+    spread: RATE_SPREAD,
     state,
     fire,
     live,
+    target: currentTarget,
     on: () => setOn(true),
     off: () => setOn(false),
     toggle: () => setOn(!state.on),
