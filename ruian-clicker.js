@@ -2,14 +2,13 @@
  * Ruian 连点器（auto clicker）
  *
  *   C          总开关（默认关，按一下开、再按一下关，刷新后记住）
- *   按住左键   43 CPS 补点（和右键一样，左右独立，按住才点）
+ *   按住左键   43 CPS 补点；**开着的时候游戏只打人、不挖方块**（wasm 里加了判断）
  *   按住右键   同上；目标速率每秒在 ±30% 里重取（约 30～56），一分钟平均 43
- *   V          左键改由游戏本体负责 / 再交回网页这层（本体那份是坏的，留着对比用）
+ *   V          左键改由游戏本体负责 / 再交回网页这层（排查用）
  *
- * 为什么"只打人"做不到：网页这层只能往画布丢鼠标事件，丢完由游戏内部的 hitResult
- * 决定"这一下是打实体还是挖方块"，网页拿不到这个结果。要真做到，得改游戏本体
- * （work/client 里 Minecraft.startAttack 跳过方块分支）再重新编译 wasm，而编译
- * 需要约 20GB 堆，这台机器不够。
+ * 网页这层看不到准星对着什么（那是游戏内部的 hitResult），所以"只打人"是在 wasm 里做的：
+ * 连点器开着时网页假装按住 F9（游戏里没绑定），Minecraft 的 startDestroyBlock /
+ * continueDestroyBlock 看到这个键就直接返回，于是对着方块也不会掉血、不会碎。
  *
  * 只在真正进了游戏（指针锁在画布上、页面没被切走）时补点，所以开背包、聊天、按 Esc、
  * 切到别的窗口都不会误点。自己发出去的点击不会被当成"玩家按下的键"（只认 isTrusted），
@@ -81,6 +80,9 @@
   /** 等待中的计时器 / 下一帧，0 表示没排。 */
   let timer = 0;
   let frame = 0;
+  /** 上次假装按下 F9 的时间（wasm 靠这个键判断"连点器开着，别挖方块"）。 */
+  let noBreakAt = 0;
+  let noBreak = false;
 
   function save() {
     try {
@@ -94,6 +96,22 @@
   function roll(entry, now) {
     entry.target = CPS * (1 + (Math.random() * 2 - 1) * RATE_SPREAD);
     entry.until = now + BLOCK_MS * (1 + (Math.random() * 2 - 1) * BLOCK_JITTER);
+  }
+
+  /**
+   * 假装按住 / 松开 F9：F9 在游戏里没有绑定任何功能，wasm 里那句"别挖方块"就是看它。
+   * 游戏只认它自己收到的按键状态，所以只能靠这个"虚拟按键"把开关传进去。
+   */
+  function sendNoBreak(on) {
+    const el = canvas() || document.body;
+    if (el === null) {
+      return;
+    }
+    el.dispatchEvent(
+      new KeyboardEvent(on ? "keydown" : "keyup", { code: "F9", key: "F9", bubbles: true, cancelable: true }),
+    );
+    noBreak = on;
+    noBreakAt = performance.now();
   }
 
   /** 按当前目标算下一下的间隔，再抖 ±6%。 */
@@ -132,6 +150,10 @@
       return;
     }
     const now = performance.now();
+    // 手指按着的状态可能被开界面 / 切窗口清掉，隔一会儿重新按一次 F9（游戏里它没绑定，重复也无害）。
+    if (!noBreak || now - noBreakAt > 1000) {
+      sendNoBreak(true);
+    }
     for (const [button, entry] of [...pace]) {
       if (!held.has(button)) {
         pace.delete(button);
@@ -170,6 +192,10 @@
   function press(button) {
     if (!state.on || !live() || pace.has(button)) {
       return;
+    }
+    // 先让游戏进入"不挖方块"状态，再排第一下，免得开门第一下点到方块。
+    if (!noBreak) {
+      sendNoBreak(true);
     }
     const now = performance.now();
     const entry = { due: 0, target: CPS, until: 0 };
@@ -216,13 +242,17 @@
     for (const button of active) {
       releaseButton(button);
     }
+    if (noBreak) {
+      sendNoBreak(false);
+    }
     paint();
   }
 
   function setOn(on) {
     state.on = on;
     if (on) {
-      // 开的时候手正按着，就立刻接着点。
+      // 告诉游戏"这期间只打人"，再把手正按着的键接上。
+      sendNoBreak(true);
       for (const button of held) {
         if (byWeb(button)) {
           press(button);
@@ -287,6 +317,9 @@
     if (!live()) {
       halt();
       paint();
+    } else if (state.on) {
+      // 回到游戏里：游戏可能已经清掉了按键状态，重新按住 F9。
+      sendNoBreak(true);
     }
   });
   window.addEventListener("blur", () => {

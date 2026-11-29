@@ -1,0 +1,26 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Mei-xx <249669983+gihub78@users.noreply.github.com>
+Date: Sat, 28 Nov 2026 20:22:31 -0800
+Subject: [PATCH] multiplayer: Let the clicker forbid block breaking through F9
+
+
+diff --git a/src/main/java/net/minecraft/client/multiplayer/MultiPlayerGameMode.java b/src/main/java/net/minecraft/client/multiplayer/MultiPlayerGameMode.java
+index a8649843821ca545cd6a52e3799a3c93480575e7..f955a95b83e999c63afc038514a41065b117745c 100644
+--- a/src/main/java/net/minecraft/client/multiplayer/MultiPlayerGameMode.java
++++ b/src/main/java/net/minecraft/client/multiplayer/MultiPlayerGameMode.java
+@@ -153,2 +153,7 @@
+     public boolean startDestroyBlock(final BlockPos pos, final Direction direction) {
++        // Incari start: 连点器开着时（网页那边按住 F9）只打人，不挖方块
++        if (incari.client.platform.PlatformInputHooks.isKeyDown(incari.platform.api.input.Scancodes.F1 + 8)) {
++            return false;
++        }
++        // Incari end
+         if (this.minecraft.player.blockActionRestricted(this.minecraft.level, pos, this.localPlayerMode)) {
+@@ -233,2 +238,7 @@
+     public boolean continueDestroyBlock(final BlockPos pos, final Direction direction) {
++        // Incari start: 连点器开着时（网页那边按住 F9）只打人，不挖方块
++        if (incari.client.platform.PlatformInputHooks.isKeyDown(incari.platform.api.input.Scancodes.F1 + 8)) {
++            return false;
++        }
++        // Incari end
+         this.ensureHasSentCarriedItem();
