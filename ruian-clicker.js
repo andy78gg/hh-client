@@ -2,13 +2,14 @@
  * Ruian 连点器（auto clicker）
  *
  *   C          总开关（默认关，按一下开、再按一下关，刷新后记住）
- *   按住左键   交给游戏本体里那个连点器：只打人，准星对着方块时不补点
- *   按住右键   网页这层补点：43 CPS，目标速率每秒在 ±30% 里重取（约 30～56），平均 43
- *   V          切换左键归谁：本体 / 网页（想对比两种手感时按一下）
+ *   按住左键   43 CPS 补点（和右键一样，左右独立，按住才点）
+ *   按住右键   同上；目标速率每秒在 ±30% 里重取（约 30～56），一分钟平均 43
+ *   V          左键改由游戏本体负责 / 再交回网页这层（本体那份是坏的，留着对比用）
  *
- * 为什么左键交给本体：网页这层只能往画布丢鼠标事件，丢完由游戏内部的 hitResult 决定
- * "这一下是打实体还是挖方块"，网页看不到这个结果，所以"只打人"只能在游戏里做。
- * wasm 里那个连点器就是干这个的；网页这层碰左键反而会把方块点碎，所以默认不碰。
+ * 为什么"只打人"做不到：网页这层只能往画布丢鼠标事件，丢完由游戏内部的 hitResult
+ * 决定"这一下是打实体还是挖方块"，网页拿不到这个结果。要真做到，得改游戏本体
+ * （work/client 里 Minecraft.startAttack 跳过方块分支）再重新编译 wasm，而编译
+ * 需要约 20GB 堆，这台机器不够。
  *
  * 只在真正进了游戏（指针锁在画布上、页面没被切走）时补点，所以开背包、聊天、按 Esc、
  * 切到别的窗口都不会误点。自己发出去的点击不会被当成"玩家按下的键"（只认 isTrusted），
@@ -38,7 +39,7 @@
   const TOGGLE_CODE = "KeyC";
   /** 切换左键归谁的按键。 */
   const LEFT_KEY_CODE = "KeyV";
-  const STORAGE_KEY = "ruian.clicker.v7";
+  const STORAGE_KEY = "ruian.clicker.v8";
   /** 左键、右键（DOM 的 button 值；中键 1 不管）。 */
   const LEFT = 0;
   const RIGHT = 2;
@@ -58,11 +59,11 @@
     return document.pointerLockElement !== null && document.visibilityState === "visible";
   }
 
-  const state = { on: false, left: "game" };
+  const state = { on: false, left: "web" };
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
     if (typeof saved.on === "boolean") state.on = saved.on;
-    // 左键默认交给游戏本体；"web" 是网页这层也补左键（对比 / 兜底用）。
+    // "game" 是交给游戏本体（本机这份 wasm 里的那个是坏的，所以默认还是网页这层点）。
     if (saved.left === "web" || saved.left === "game") state.left = saved.left;
   } catch {
     /* 读不出来就用默认值 */
