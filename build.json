@@ -1,6 +1,6 @@
 {
   "format": 2,
-  "id": "deaf0bc928f0231171c07626a329029e955d107097bdb3804c5ba207a40d506b",
+  "id": "e9bbae54724450aa0ad29df16a3df9823b72d18930a68f82d17d46f2dc1144dc",
   "game": "26.3",
   "release": true,
   "fast": {
@@ -26,8 +26,8 @@
     },
     {
       "path": "ruian-fast.wasm",
-      "size": 38516719,
-      "sha256": "1025cc4aa6c5cea09cc1d1560bc2ffd3de486e22e39f8cc389a582b876dc7d56"
+      "size": 43943756,
+      "sha256": "e294dd02fc4384bd89bdcb1a67cfb3b3a4a062487ad03a2b36700b11328d6731"
     },
     {
       "path": "ruian.wasm",
