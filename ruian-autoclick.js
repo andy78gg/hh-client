@@ -5,6 +5,8 @@
  *   - 用 mousemove.buttons 交叉校正按键状态，mouseup 丢了也不会误停
  *   - 指针锁定丢失 / 失焦 / 页面隐藏自动停，重新锁定后再按即恢复
  *   - 自己派发的点击带 isAutoClick 标记，不会被当成真人按键
+ *   - 有 ruian-aim.js 时（识别方块）只在它说「锁定」时才出点击：瞄天空、瞄太远的方块、
+ *     转身或走动中都不点；没开描边的场景它一直未锁定，所以没配置时先别开识别
  */
 (function () {
   "use strict";
@@ -72,8 +74,14 @@
       stop();
       return;
     }
-    if (held[0]) fireClick(0);
-    if (held[2]) fireClick(2);
+    // 识别方块开着时，只在准星对着够得着的方块、且目标稳定时才出点击
+    var aim = window.RuianAim;
+    var allowed = !aim || aim.gate();
+    if (allowed) {
+      if (held[0]) fireClick(0);
+      if (held[2]) fireClick(2);
+    }
+    updateChip();
     timer = setTimeout(tick, clamp(nextInterval(), 1, 200));
   }
   function ensureRunning() {
@@ -82,10 +90,21 @@
 
   /* ---------- 状态角标 ---------- */
   var chip = null;
+  function chipText() {
+    var base = "连点器 开 · 43 CPS";
+    var aim = window.RuianAim;
+    if (!aim) return base;
+    return base + " · " + (aim.state.text || (aim.locked() ? "锁定" : "未锁定"));
+  }
+  function updateChip() {
+    if (!chip || !enabled) return;
+    var text = chipText();
+    if (chip.textContent !== text) chip.textContent = text;
+  }
   function paint() {
     if (!chip) {
       chip = document.createElement("div");
-      chip.textContent = "连点器 开 · 43 CPS";
+      chip.textContent = chipText();
       chip.style.cssText =
         "position:fixed;top:10px;right:10px;padding:3px 9px;border-radius:6px;display:none;" +
         "background:rgba(12,19,27,.72);border:1px solid rgba(169,220,255,.45);color:#a9dcff;" +
@@ -93,6 +112,7 @@
     }
     if (chip.parentNode !== document.body) document.body.appendChild(chip);
     chip.style.display = enabled ? "block" : "none";
+    updateChip();
   }
 
   /* ---------- 真实鼠标 ---------- */
