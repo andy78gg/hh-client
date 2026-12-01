@@ -8,14 +8,18 @@
  *   描边位置和大小连续几帧几乎不变 = 目标没在动（你没转身、没走、方块没动）
  * 只有同时满足「有描边 + 在准星附近 + 够近 + 稳定」，才允许连点器出点击。
  *
- * 需要游戏里把「方块描边」打开，颜色设成 00FF00（纯绿）、透明度 90% 以上、
- * 宽度拉到 2.5。颜色不一致就读不到 —— 改下面的 COLOR 常量即可。
+ * 需要游戏里把「方块描边」打开（颜色用默认的淡蓝就行，换成绿色也认得）；
+ * 没开描边时识别自动闲置、连点器照旧。
  */
 (function () {
   "use strict";
 
-  var COLOR = [0, 255, 0]; // 游戏里描边的颜色（#00FF00）
-  var TOLERANCE = 70; // 每个通道允许的偏差（0-255）
+  // 认得的描边颜色：绿色（自己设的）和「方块描边」模块的默认淡蓝。改颜色时在这里加一行。
+  var COLORS = [
+    [0, 255, 0], // #00FF00
+    [169, 220, 255], // #A9DCFF（方块描边默认色）
+  ];
+  var TOLERANCE = 40; // 每个通道允许的偏差（0-255）
   var MAX_DISTANCE = 4.5; // 距离上限（格），超过就不点
   var STABLE_FRAMES = 2; // 连续几帧不动才认
   var SAMPLE_MS = 55; // 取样间隔（毫秒），约 18 次/秒
@@ -81,15 +85,25 @@
     var maxX = -1;
     var maxY = -1;
     var count = 0;
+    /** 颜色和任一种描边色在容差内 */
+    function hit(i) {
+      for (var k = 0; k < COLORS.length; k++) {
+        var c = COLORS[k];
+        if (
+          Math.abs(data[i] - c[0]) <= TOLERANCE &&
+          Math.abs(data[i + 1] - c[1]) <= TOLERANCE &&
+          Math.abs(data[i + 2] - c[2]) <= TOLERANCE
+        ) {
+          return true;
+        }
+      }
+      return false;
+    }
     for (var y = 0; y < h; y++) {
       var row = y * w * 4;
       for (var x = 0; x < w; x++) {
         var i = row + x * 4;
-        if (
-          Math.abs(data[i] - COLOR[0]) <= TOLERANCE &&
-          Math.abs(data[i + 1] - COLOR[1]) <= TOLERANCE &&
-          Math.abs(data[i + 2] - COLOR[2]) <= TOLERANCE
-        ) {
+        if (hit(i)) {
           count++;
           if (x < minX) minX = x;
           if (x > maxX) maxX = x;
@@ -112,15 +126,26 @@
 
     var cx = (minX + maxX) / 2;
     var cy = (minY + maxY) / 2;
-    var faceHeight = (maxY - minY + 1) / h;
+    var boxW = maxX - minX + 1;
+    var boxH = maxY - minY + 1;
+    var faceHeight = boxH / h;
     var distance = faceHeight > 0.02 ? 1 / (2 * TAN_HALF_FOV * faceHeight) : 99;
-    // 描边界一定框着准星（屏幕中心）附近，跑偏的画面里的绿东西不算
-    var nearCenter = Math.abs(cx - w / 2) <= w * 0.3 && Math.abs(cy - h / 2) <= h * 0.3;
 
-    state.found = nearCenter;
+    // 只描边、不填色：准星那一点应该是方块本身，不该是描边色（挡住天空/水面那种大片同色）
+    var centerIndex = ((Math.floor(h / 2) * w) + Math.floor(w / 2)) * 4;
+    var centerIsOutline = hit(centerIndex);
+    // 描边是四条细线：框内命中像素占比很低；铺满整屏的一整块同色不算
+    var density = count / (boxW * boxH);
+    var thin = Math.min(boxW, boxH) < 8 || density <= 0.45;
+    var notFullScreen = boxW <= w * 0.85 && boxH <= h * 0.85;
+    // 框要框着准星（屏幕中心）附近
+    var nearCenter = Math.abs(cx - w / 2) <= w * 0.3 && Math.abs(cy - h / 2) <= h * 0.3;
+    var shaped = !centerIsOutline && thin && notFullScreen;
+
+    state.found = nearCenter && shaped;
     state.distance = distance;
 
-    if (!nearCenter) {
+    if (!state.found) {
       prev = null;
       stable = 0;
       state.locked = false;
@@ -163,9 +188,9 @@
       locked: locked,
       gate: gate,
       state: state,
-      config: { color: COLOR, maxDistance: MAX_DISTANCE, stableFrames: STABLE_FRAMES },
+      config: { colors: COLORS, maxDistance: MAX_DISTANCE, stableFrames: STABLE_FRAMES },
     };
-    console.log("[RuianAim] looking for the block outline in " + COLOR.join(",") + ", reach " + MAX_DISTANCE + " blocks");
+    console.log("[RuianAim] looking for the block outline in " + COLORS.map(function (c) { return c.join(","); }).join(" | ") + ", reach " + MAX_DISTANCE + " blocks");
   }
 
   // 立即可用：画布还没出现时 prepare() 会一直空转，等游戏画布挂上再开始认
