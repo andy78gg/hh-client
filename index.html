@@ -25,23 +25,7 @@
     #ruian-status { font-size: 15px; color: #fff; text-shadow: 0 1px 6px rgba(12, 19, 27, 0.6); }
     #ruian-detail { min-height: 1.4em; max-width: min(560px, 90vw); text-align: center; opacity: 0.8;
       text-shadow: 0 1px 6px rgba(12, 19, 27, 0.6); }
-    #ruian-track[hidden], #ruian-choose[hidden], .ruian-pick[hidden] { display: none; }
-    #ruian-choose { display: flex; flex-direction: column; gap: 10px; width: min(480px, calc(100vw - 32px)); }
-    .ruian-pick { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; text-align: left;
-      font: inherit; color: #dde6ee; background: rgba(16, 24, 34, 0.72); border: 1px solid rgba(255, 255, 255, 0.16);
-      border-radius: 10px; cursor: pointer; }
-    .ruian-pick:hover:not(:disabled), .ruian-pick:focus-visible { border-color: #a9dcff; outline: none; }
-    .ruian-pick:disabled { cursor: not-allowed; opacity: 0.55; }
-    #ruian-pick-fast { background: rgba(24, 40, 58, 0.78); border-color: rgba(169, 220, 255, 0.45); }
-    .ruian-pick-title { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; color: #fff; }
-    .ruian-badge { padding: 1px 8px; border-radius: 10px; font-size: 12px; font-weight: 600;
-      color: #0b1a2a; background: #a9dcff; }
-    .ruian-badge.quiet { color: #dde6ee; background: rgba(255, 255, 255, 0.14); }
-    .ruian-pick-text { font-size: 13px; opacity: 0.8; }
-    .ruian-pick-why { font-size: 13px; color: #e5a04b; }
-    .ruian-pick-why:empty { display: none; }
-    .ruian-pick-hint { margin: 2px 0 0; font-size: 13px; opacity: 0.8; text-align: center;
-      text-shadow: 0 1px 6px rgba(12, 19, 27, 0.6); }
+    #ruian-track[hidden] { display: none; }
     @keyframes ruian-pulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
   </style>
 </head>
@@ -52,29 +36,11 @@
     <div id="ruian-track"><div id="ruian-bar"></div></div>
     <div id="ruian-status">加载中</div>
     <div id="ruian-detail"></div>
-    <div id="ruian-choose" role="group" aria-labelledby="ruian-status" hidden>
-      <button id="ruian-pick-fast" class="ruian-pick" type="button" aria-describedby="ruian-why-fast">
-        <span class="ruian-pick-title">快速版 <span class="ruian-badge">推荐</span></span>
-        <span class="ruian-pick-text">帧率更高，下载体积更小、加载更快。需要较新的浏览器。</span>
-        <span class="ruian-pick-why" id="ruian-why-fast"></span>
-      </button>
-      <button id="ruian-pick-compatible" class="ruian-pick" type="button" aria-describedby="ruian-why-compatible">
-        <span class="ruian-pick-title">兼容版 <span class="ruian-badge quiet">适合旧浏览器</span></span>
-        <span class="ruian-pick-text">可在 Safari 以及旧版 Chrome、Firefox 中运行，速度稍慢。</span>
-        <span class="ruian-pick-why" id="ruian-why-compatible"></span>
-      </button>
-      <button id="ruian-pick-rust" class="ruian-pick" type="button" aria-describedby="ruian-why-rust" hidden>
-        <span class="ruian-pick-title">Rust 版 <span class="ruian-badge quiet">实验性</span></span>
-        <span class="ruian-pick-text">用 Rust 重写的版本，以 WebGPU 绘制。Ruian 模块还不多，部分功能可能不可用。</span>
-        <span class="ruian-pick-why" id="ruian-why-rust"></span>
-      </button>
-      <p class="ruian-pick-hint">只有快速版无法启动时，才选兼容版。</p>
-    </div>
   </div>
   <noscript>游戏需要启用 JavaScript。</noscript>
   <script src="ruian-patch.js?v=zh14"></script>
   <script src="ruian-autoclick.js?v=2"></script>
-  <script src="ruian-shiftdrag.js?v=1"></script>
-  <script type="module" src="boot.js?v=zh5"></script>
+  <script src="ruian-shiftdrag.js?v=2"></script>
+  <script type="module" src="boot.js?v=zh6"></script>
 </body>
 </html>

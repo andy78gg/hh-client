@@ -37,16 +37,11 @@
  
 
 /**
- * The builds of the game. What a player sees them called, and what they are:
- *
- * - **Fast**: suspends Java's threads through JSPI (JavaScript Promise Integration), so its code runs
- *   at full speed. It needs a browser with JSPI. WebAssembly GC, like Compatible (ADR 0036).
- * - **Compatible**: emulates the threads with TeaVM's coroutines, which slows all of its code and
- *   doubles its size, but runs wherever WebAssembly GC does (Safari, older Chrome and Firefox).
- * - **Rust**: experimental, a rewrite of the game in Rust drawing through WebGPU (ADR 0068). Never
- *   recommended; offered where WebGPU works and the copy includes it.
+ * The one build Ruian runs: **Fast**, which suspends Java's threads through JSPI (JavaScript
+ * Promise Integration), so its code runs at full speed. It needs a browser with JSPI. There is no
+ * Compatible build (the coroutine-emulating, double-sized one) and no build choice on the page.
  */
-                                                       
+                                                        
 
 /**
  * `build.json`, which `:app-web:buildManifest` writes beside the builds: what there is to load, and
@@ -71,21 +66,14 @@
  
 
 /**
- * What an experiment's build (no `build.json`) has: TeaVM's development output as `ruian.wasm`. It
- * may be either kind; the page gives every module the Fast build's imports where the browser has
- * JSPI (boot.ts), so a Fast experiment runs as this entry too.
+ * What an experiment's build (no `build.json`) has: nothing to run, so the page says why. Ruian
+ * keeps no Compatible build; the one build it runs is listed by `build.json`.
  */
 export const DEFAULT_MANIFEST                = {
   format: 2,
   id: "development",
   game: "unknown",
   release: false,
-  compatible: {
-    runtime: "ruian.wasm-runtime.js",
-    module: "ruian.wasm",
-    deobfuscator: "ruian.wasm-deobfuscator.wasm",
-    debugInfo: "ruian.wasm.teadbg",
-  },
   files: [],
 };
 
@@ -101,17 +89,12 @@ export function parseManifest(value         )                {
   if (typeof manifest.id !== "string" || !Array.isArray(manifest.files)) {
     throw new Error("build.json has no id or file list");
   }
-  if (manifest.fast === undefined && manifest.compatible === undefined && manifest.rust === undefined) {
+  if (manifest.fast === undefined) {
     throw new Error("build.json lists no build to run");
   }
   return manifest                 ;
 }
 
-/** The build to run, or why it can't run. */
-                    
-                                                                         
-                                                          
-                                                              
 
 /** Why neither build can run without WebGL 2, the graphics floor for both; null if it's there. */
 export function missingWebgl2(features                 )                {
@@ -127,94 +110,6 @@ export function missingWasmGc(features                 )                {
     : "This browser is too old to run the game. Use Chrome or Edge 119, Firefox 120, Safari 18.2 or newer.";
 }
 
-/** One build on the loading screen's choice: whether it can run here, and why not. */
-                              
-                           
-                              
-                                                                                            
-                           
- 
-
-/**
- * The builds to offer, Fast first: it's the one to run wherever it works (far quicker, and a smaller
- * download). Compatible is for browsers without JSPI. Rust comes last, and only when the copy has it.
- */
-export function buildOptions(features                 , manifest               )                         {
-  const fast              =
-    manifest.fast === undefined
-      ? { kind: "fast", available: false, reason: "This copy of the game doesn't include Fast." }
-      : features.jspi
-        ? { kind: "fast", available: true }
-        : {
-            kind: "fast",
-            available: false,
-            reason: "Fast needs Chrome or Edge 137, Firefox 153 or newer.",
-          };
-  const compatible              =
-    manifest.compatible === undefined
-      ? { kind: "compatible", available: false, reason: "This copy of the game doesn't include Compatible." }
-      : { kind: "compatible", available: true };
-  if (manifest.rust === undefined) {
-    return [fast, compatible];
-  }
-  const rust              = features.webgpu
-    ? { kind: "rust", available: true }
-    : {
-        kind: "rust",
-        available: false,
-        reason: "Rust needs WebGPU: Chrome or Edge 113 or newer, with a graphics card it supports.",
-      };
-  return [fast, compatible, rust];
-}
-
-/** `?build=fast`, `compatible` or `rust`: a build asked for in the address, skipping the choice. */
-export function requestedBuild(value               )                   {
-  return value === "fast" || value === "compatible" || value === "rust" ? value : null;
-}
-
-/**
- * The option the choice starts on: the player's last pick if it can still run, else Fast if it can,
- * else Compatible, and Rust only when nothing else runs.
- */
-export function initialBuild(options                        , remembered               )            {
-  const available = options.filter((option) => option.available).map((option) => option.kind);
-  const last = requestedBuild(remembered);
-  if (last !== null && available.includes(last)) {
-    return last;
-  }
-  return available.includes("fast") ? "fast" : available.includes("compatible") ? "compatible" : "rust";
-}
-
-/** The manifest's entry for a picked build, or why it can't run. */
-export function buildFor(kind           , options                        , manifest               )         {
-  const option = options.find((o) => o.kind === kind);
-  const unsupported         = { kind: "unsupported", reason: option?.reason ?? `No ${kind} build to run.` };
-  if (option?.available !== true) {
-    return unsupported;
-  }
-  if (kind === "rust") {
-    return manifest.rust === undefined ? unsupported : { kind, target: manifest.rust };
-  }
-  const target = kind === "fast" ? manifest.fast : manifest.compatible;
-  return target === undefined ? unsupported : { kind, target };
-}
-
-/** What the player calls a build. */
-export function buildName(kind           )         {
-  return kind === "fast" ? "Fast" : kind === "compatible" ? "Compatible" : "Rust";
-}
-
-/**
- * The Rust build's page with this page's address options, but `?build`: Horizon reads its own
- * (`?args=`, its command line), and the rest it ignores.
- */
-export function rustPage(target            , here        )         {
-  const url = new URL(target.page, here);
-  const search = new URL(here).searchParams;
-  search.delete("build");
-  url.search = search.toString();
-  return url.href;
-}
 
 /** A file's URL with its hash as the version, so a cache keeps it exactly until it changes. */
 export function versioned(manifest               , path        )         {

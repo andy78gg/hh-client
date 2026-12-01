@@ -7,10 +7,6 @@
     "runtime": "ruian.wasm-runtime.js",
     "module": "ruian-fast.wasm"
   },
-  "compatible": {
-    "runtime": "ruian.wasm-runtime.js",
-    "module": "ruian.wasm"
-  },
   "programs": {
     "mesher": {
       "runtime": "mesher.wasm-runtime.js",
@@ -28,11 +24,6 @@
       "path": "ruian-fast.wasm",
       "size": 43943756,
       "sha256": "e294dd02fc4384bd89bdcb1a67cfb3b3a4a062487ad03a2b36700b11328d6731"
-    },
-    {
-      "path": "ruian.wasm",
-      "size": 75234326,
-      "sha256": "452095cad8a3dc08ca94cf4355da9a9fed96ef2290b1703974f602c232d07a76"
     },
     {
       "path": "mesher.wasm",
