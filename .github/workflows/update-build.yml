@@ -1,0 +1,53 @@
+# Rebuilds the page's build from the newest upstream Incari build.
+#
+# Upstream publishes no build downloads, so tools/update-build.mjs reads the
+# manifest of its playable page, downloads the Fast module, its loader and the
+# mesher, rebrands the module, applies the Chinese strings and re-hashes
+# build.json. The 38 MB module cannot go through the API, so it is built and
+# committed here instead.
+#
+# Trigger: a push that touches tools/update-request.txt, or Run workflow.
+name: Update client build
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - tools/update-request.txt
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-build
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Fetch the upstream build, rebrand it, translate it
+        run: node tools/update-build.mjs
+      - name: Keep the wake-up hook the module looks up
+        run: |
+          if ! grep -q "page.incariRunWoken" boot.js; then
+            perl -0pi -e 's/page\.ruianRunWoken = /page.incariRunWoken = page.ruianRunWoken = /' boot.js
+          fi
+      - name: Show what changed
+        run: git --no-pager diff --stat -- build.json boot.js
+      - name: Commit the build
+        run: |
+          git config user.name "ruian-build"
+          git config user.email "ruian-build@users.noreply.github.com"
+          git add build.json boot.js ruian-fast.wasm ruian.wasm-runtime.js mesher.wasm mesher.wasm-runtime.js
+          if git diff --cached --quiet; then
+            echo "The upstream build is already in place."
+            exit 0
+          fi
+          git commit -m "Update client build to the current upstream build"
+          git push
