@@ -280,7 +280,7 @@ async function startBuild(manifest               , target            )          
           // A server message's connection thread runs as the message comes (ADR 0075);
           // `?netwake=timers` leaves it to TeaVM's timer, which play delays ~35 ms.
           if (options.get("netwake") !== "timers") {
-            page.ruianRunWoken = (wake) => {
+            page.incariRunWoken = page.ruianRunWoken = (wake) => {
               pageImports.runWoken(wake);
             };
           }

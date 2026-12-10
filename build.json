@@ -1,6 +1,6 @@
 {
   "format": 2,
-  "id": "e9bbae54724450aa0ad29df16a3df9823b72d18930a68f82d17d46f2dc1144dc",
+  "id": "9599f848fb282a0491c62e90c37cde2f0ee4cc1b14cd88ccbf640c67eed69692",
   "game": "26.3",
   "release": true,
   "fast": {
@@ -17,23 +17,23 @@
   "files": [
     {
       "path": "ruian.wasm-runtime.js",
-      "size": 17268,
-      "sha256": "4fa1e0e0d686cc6e0a0d111e606cb876f7168bd695d9e3d639e7d5684453089b"
+      "size": 18389,
+      "sha256": "d81c1f2df55a6bf5a2806346907000a06743542db279d80e49ceea6f87ef7406"
     },
     {
       "path": "ruian-fast.wasm",
-      "size": 43943756,
-      "sha256": "e294dd02fc4384bd89bdcb1a67cfb3b3a4a062487ad03a2b36700b11328d6731"
-    },
-    {
-      "path": "mesher.wasm",
-      "size": 70946,
-      "sha256": "fa48fc6e153c6d9a21529e252bc6f8f557e1615011679e107bcea23fc66fbe2e"
+      "size": 38095361,
+      "sha256": "27ae28afb5153fe62b614a1809202876561d0090f0d2c1428aa8512c49fcae62"
     },
     {
       "path": "mesher.wasm-runtime.js",
-      "size": 17268,
-      "sha256": "4fa1e0e0d686cc6e0a0d111e606cb876f7168bd695d9e3d639e7d5684453089b"
+      "size": 18389,
+      "sha256": "d81c1f2df55a6bf5a2806346907000a06743542db279d80e49ceea6f87ef7406"
+    },
+    {
+      "path": "mesher.wasm",
+      "size": 66649,
+      "sha256": "e1268df349648d408ed4c0837acf58a2cdc543d17f9e8de46af6a76664820987"
     },
     {
       "path": "ruian.pack",
