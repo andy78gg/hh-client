@@ -1,4 +1,4 @@
-/* Ruian · 材质包管理（按 P 打开，可以删掉不要的材质包）
+/* Ruian · 材质包管理（左下角「材质包」按钮或 F9 打开，可以删掉不要的材质包）
  *
  * 游戏自带的「资源包」界面只能启用/停用，删不掉文件；比如导入了一个坏包、或者同一个包
  * 重复导入好几次，就只能一直留在列表里。这里补一个页面层的管理面板：列出游戏目录
@@ -8,6 +8,9 @@
  * 不是绕过游戏直接动浏览器文件，所以不会把存档/缓存搞乱。
  * 删的是存储里的文件，游戏内存里那份要刷新页面才消失 —— 所以删完提示 F5。
  *
+ * 入口：鼠标没被游戏锁住时（标题界面、各种菜单）左下角会出现一个「材质包」小按钮；
+ * 也可以按 F9。之所以不用 P：P 在游戏里是玩家列表。
+ *
  * 只删 /incari/game/resourcepacks 下面的东西：内置的 ruian.pack、水晶材质这些在 assets 里，碰不到。
  */
 (function () {
@@ -15,7 +18,7 @@
 
   var PACK_DIR = "/incari/game/resourcepacks";
   var PACK_EXT = /\.(zip|mcpack|mcaddon|jar)$/i;
-  var HINT = "按 P 关闭";
+  var HINT = "按 F9 关闭";
 
   var panel = null;
   var body = null;
@@ -27,6 +30,7 @@
   var pendingApply = null;
   var busy = false;
   var notice = ""; // 上一件事的结果（比如刚删了哪个），重新读列表后仍然显示
+  var pill = null; // 左下角的小按钮：鼠标没被游戏锁住时才出现
 
   /* ---------- 跟存储 worker 通信 ---------- */
 
@@ -248,7 +252,7 @@
     if (!panel) return;
     if (!window.incariStorage) {
       render([]);
-      setStatus("游戏还没初始化好存储，等进到标题界面再按 P", true);
+      setStatus("游戏还没初始化好存储，等进到标题界面再打开", true);
       return;
     }
     setStatus("读取中…", false);
@@ -297,22 +301,64 @@
 
   function onKey(e) {
     if (e.repeat) return;
-    if (e.code !== "KeyP" && e.keyCode !== 80 && e.key !== "p" && e.key !== "P") return;
+    // P 在游戏里是玩家列表，换 F9；面板开着时随时能关
+    if (e.key !== "F9" && e.code !== "F9" && e.keyCode !== 120) return;
     var el = document.activeElement;
     var tag = el && el.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || (el && el.isContentEditable)) return;
-    if (document.pointerLockElement) return; // 游戏里指针被锁着，这时按 P 交给游戏
+    if (!visible() && document.pointerLockElement) return; // 玩游戏时不弹
     e.preventDefault();
     if (visible()) hide();
     else show();
   }
 
+  /* 左下角的小入口：只在鼠标没被游戏锁住（标题界面、菜单）时出现 */
+  function buildPill() {
+    if (pill) return pill;
+    pill = document.createElement("button");
+    pill.id = "ruian-packs-pill";
+    pill.type = "button";
+    pill.textContent = "材质包";
+    pill.title = "打开材质包管理（F9）";
+    pill.style.cssText =
+      "position:fixed;left:12px;bottom:12px;z-index:2147482000;padding:5px 12px;border-radius:999px;" +
+      "border:1px solid rgba(169,220,255,0.3);background:rgba(18,29,40,0.82);color:#a9dcff;" +
+      "font:13px/1.4 system-ui,-apple-system,'Segoe UI',sans-serif;cursor:pointer;opacity:0.6;" +
+      "transition:opacity 120ms ease;display:none;";
+    pill.onmouseenter = function () {
+      pill.style.opacity = "1";
+    };
+    pill.onmouseleave = function () {
+      pill.style.opacity = "0.6";
+    };
+    pill.onclick = function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      show();
+    };
+    // 点按钮时不要把点击传进游戏画布
+    pill.addEventListener("mousedown", function (e) {
+      e.stopPropagation();
+    });
+    document.body.appendChild(pill);
+    return pill;
+  }
+
+  function syncPill() {
+    var b = buildPill();
+    var wanted = document.pointerLockElement === null;
+    b.style.display = wanted ? "block" : "none";
+  }
+
   function init() {
     document.addEventListener("keydown", onKey, true);
+    document.addEventListener("pointerlockchange", syncPill);
+    setInterval(syncPill, 500);
+    syncPill();
     document.addEventListener("keydown", function (e) {
       if ((e.key === "Escape" || e.keyCode === 27) && visible()) hide();
     }, true);
-    console.log("[RuianPacks] resource pack manager ready (press P) · " + PACK_DIR);
+    console.log("[RuianPacks] resource pack manager ready (bottom-left button or F9) · " + PACK_DIR);
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
