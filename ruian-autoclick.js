@@ -5,8 +5,9 @@
  *   - 用 mousemove.buttons 交叉校正按键状态，mouseup 丢了也不会误停
  *   - 指针锁定丢失 / 失焦 / 页面隐藏自动停，重新锁定后再按即恢复
  *   - 自己派发的点击带 isAutoClick 标记，不会被当成真人按键
- *   - 有 ruian-aim.js 时（识别方块）只在它说「锁定」时才出点击：瞄天空、瞄太远的方块、
- *     转身或走动中都不点；没开描边的场景它一直未锁定，所以没配置时先别开识别
+ *   - 有 ruian-aim.js 时（识别方块）只在它说「可点」时才出点击：瞄天空、瞄太远的方块、
+ *     转身或走动中都不点；没开描边的场景它照常点（fail-open）
+ *   - 右上角只有一个「连点器」小角标，速率和识别的细节不往画面上摆
  */
 (function () {
   "use strict";
@@ -74,7 +75,7 @@
       stop();
       return;
     }
-    // 识别方块开着时，只在准星对着够得着的方块、且目标稳定时才出点击
+    // 识别方块开着时，只在准星对着够得着的方块时出点击
     var aim = window.RuianAim;
     var allowed = !aim || aim.gate();
     if (allowed) {
@@ -91,10 +92,8 @@
   /* ---------- 状态角标 ---------- */
   var chip = null;
   function chipText() {
-    var base = "连点器 开 · 43 CPS";
-    var aim = window.RuianAim;
-    if (!aim) return base;
-    return base + " · " + (aim.state.text || (aim.locked() ? "锁定" : "未锁定"));
+    // 角标只说明「连点器开着」，速率和识别的细节不往画面上摆
+    return "连点器";
   }
   function updateChip() {
     if (!chip || !enabled) return;
