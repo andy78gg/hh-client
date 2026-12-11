@@ -1,4 +1,4 @@
-/* Ruian · 材质包管理（左下角「材质包」按钮或 F9 打开，可以删掉不要的材质包）
+/* Ruian · 材质包管理（右下角「材质包」按钮或 F9 打开，可以删掉不要的材质包）
  *
  * 游戏自带的「资源包」界面只能启用/停用，删不掉文件；比如导入了一个坏包、或者同一个包
  * 重复导入好几次，就只能一直留在列表里。这里补一个页面层的管理面板：列出游戏目录
@@ -8,7 +8,7 @@
  * 不是绕过游戏直接动浏览器文件，所以不会把存档/缓存搞乱。
  * 删的是存储里的文件，游戏内存里那份要刷新页面才消失 —— 所以删完提示 F5。
  *
- * 入口：鼠标没被游戏锁住时（标题界面、各种菜单）左下角会出现一个「材质包」小按钮；
+ * 入口：鼠标没被游戏锁住时（标题界面、各种菜单）右下角会出现一个「材质包」小按钮；
  * 也可以按 F9。之所以不用 P：P 在游戏里是玩家列表。
  *
  * 只删 /incari/game/resourcepacks 下面的东西：内置的 ruian.pack、水晶材质这些在 assets 里，碰不到。
@@ -30,7 +30,7 @@
   var pendingApply = null;
   var busy = false;
   var notice = ""; // 上一件事的结果（比如刚删了哪个），重新读列表后仍然显示
-  var pill = null; // 左下角的小按钮：鼠标没被游戏锁住时才出现
+  var pill = null; // 右下角的小按钮：鼠标没被游戏锁住时才出现
 
   /* ---------- 跟存储 worker 通信 ---------- */
 
@@ -312,7 +312,7 @@
     else show();
   }
 
-  /* 左下角的小入口：只在鼠标没被游戏锁住（标题界面、菜单）时出现 */
+  /* 右下角的小入口：只在鼠标没被游戏锁住（标题界面、菜单）时出现 */
   function buildPill() {
     if (pill) return pill;
     pill = document.createElement("button");
@@ -321,7 +321,7 @@
     pill.textContent = "材质包";
     pill.title = "打开材质包管理（F9）";
     pill.style.cssText =
-      "position:fixed;left:12px;bottom:12px;z-index:2147482000;padding:5px 12px;border-radius:999px;" +
+      "position:fixed;right:12px;bottom:12px;z-index:2147482000;padding:5px 12px;border-radius:999px;" +
       "border:1px solid rgba(169,220,255,0.3);background:rgba(18,29,40,0.82);color:#a9dcff;" +
       "font:13px/1.4 system-ui,-apple-system,'Segoe UI',sans-serif;cursor:pointer;opacity:0.6;" +
       "transition:opacity 120ms ease;display:none;";
@@ -358,7 +358,7 @@
     document.addEventListener("keydown", function (e) {
       if ((e.key === "Escape" || e.keyCode === 27) && visible()) hide();
     }, true);
-    console.log("[RuianPacks] resource pack manager ready (bottom-left button or F9) · " + PACK_DIR);
+    console.log("[RuianPacks] resource pack manager ready (bottom-right button or F9) · " + PACK_DIR);
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
