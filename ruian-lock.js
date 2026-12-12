@@ -5,8 +5,8 @@
  * 把指针锁收走一次，游戏就会暂停 —— 看上去就是「玩着玩着锁没了」。
  *
  * 浏览器收走锁只有几种可能：按了 Esc、页面失焦（别的窗口/悬浮窗/录屏抢了焦点）、
- * 标签页隐藏、页面自己 exitPointerLock。这个脚本把每一次丢锁都分类，控制台打一条
- * [RuianLock]；如果是「按着鼠标、又没按 Esc」那种，画面上会弹一行小提示。
+ * 标签页隐藏、页面自己 exitPointerLock。这个脚本把每一次丢锁都分类，只往控制台打一条
+ * [RuianLock]，不弹任何画面提示。
  *
  * 另外对「说不清原因」的那一种做了补救：没有 Esc、没有失焦、也没人调 exitPointerLock，
  * 那就是浏览器自己收的。这种情况下 2.5 秒内你下一次真实点击/按键会顺手把锁要回来，
@@ -26,7 +26,6 @@
   var unexplainedAt = 0;
   var drops = 0;
   var buttonDown = false;
-  var toast = null;
 
   function now() {
     return Date.now();
@@ -34,25 +33,6 @@
 
   function canvas() {
     return document.getElementById("incari-canvas") || document.querySelector("canvas");
-  }
-
-  function say(text, bad) {
-    if (!toast) {
-      toast = document.createElement("div");
-      toast.style.cssText =
-        "position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:2147483646;" +
-        "padding:6px 12px;border-radius:8px;pointer-events:none;display:none;" +
-        "font:12.5px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;background:rgba(12,19,27,.86);" +
-        "border:1px solid rgba(169,220,255,.4);color:#dde6ee;max-width:82vw;text-align:center;";
-    }
-    if (toast.parentNode !== document.body) document.body.appendChild(toast);
-    toast.textContent = text;
-    toast.style.borderColor = bad ? "rgba(255,155,142,.55)" : "rgba(169,220,255,.4)";
-    toast.style.display = "block";
-    clearTimeout(toast._hide);
-    toast._hide = setTimeout(function () {
-      toast.style.display = "none";
-    }, 6000);
   }
 
   function reason() {
@@ -74,7 +54,7 @@
     drops += 1;
     var why = reason();
     if (why !== "") {
-      // 有正当原因（Esc、失焦、切标签页），游戏自己也会 pause，不用提示
+      // 有正当原因（Esc、失焦、切标签页），游戏自己也会 pause，不用补锁
       console.log("[RuianLock] lost the lock: " + why);
       return;
     }
@@ -83,9 +63,8 @@
       console.log("[RuianLock] released while idle (the game opened a screen) · drop #" + drops);
       return;
     }
-    // 按着键还丢锁：这就是「挖着挖着锁没了」那种，提示并把锁记下来
+    // 按着键还丢锁：记下来，下一次真实操作顺手把锁要回来（不弹提示）
     unexplainedAt = now();
-    say("鼠标锁被浏览器收走了（按着鼠标、又没按 Esc）· 第 " + drops + " 次 · 点一下能拿回来", true);
     console.log("[RuianLock] lost the lock while a button was held · drop #" + drops +
       " · focus=" + document.hasFocus() + " hidden=" + document.hidden);
   }
