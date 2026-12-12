@@ -1,0 +1,51 @@
+# Rebuilds the page's recipe browser data from the 26.3 client jar.
+#
+# tools/ruian-recipes-gen.py reads client.jar (data/minecraft/recipe, the item tags, item and block
+# models for the icons, lang/en_us.json) and writes the two files the page loads on the first V:
+#
+#   ruian-recipes-data.js    every recipe, the item names, and the atlas cells
+#   ruian-recipes-atlas.js   one PNG with every icon, as a data URI
+#
+# ~950 KB together, so they are generated and committed here rather than pushed by hand.
+#
+# Trigger: a push that touches the generator, or Run workflow.
+name: Recipes
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - tools/ruian-recipes-gen.py
+      - .github/workflows/recipes.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: recipes
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Pillow, for the icon atlas
+        run: python3 -m pip install --quiet --disable-pip-version-check pillow
+      - name: Extract the recipes and build the atlas
+        run: python3 tools/ruian-recipes-gen.py
+      - name: Commit the data
+        run: |
+          git config user.name "ruian-build"
+          git config user.email "ruian-build@users.noreply.github.com"
+          git add ruian-recipes-data.js ruian-recipes-atlas.js
+          if git diff --cached --quiet; then
+            echo "The recipe data is already current."
+            exit 0
+          fi
+          git commit -m "Recipes: rebuild the 26.3 recipe data and icon atlas"
+          git push
