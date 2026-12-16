@@ -8,6 +8,9 @@
  * 标签页隐藏、页面自己 exitPointerLock。这个脚本把每一次丢锁都分类，只往控制台打一条
  * [RuianLock]，不弹任何画面提示。
  *
+ * 顺带做一件事：过滤掉单次位移大到不合理的 mousemove（学校机器、触控板、系统指针加速常见），
+ * 否则游戏会把那一下当成一次猛地转身。
+ *
  * 另外对「说不清原因」的那一种做了补救：没有 Esc、没有失焦、也没人调 exitPointerLock，
  * 那就是浏览器自己收的。这种情况下 2.5 秒内你下一次真实点击/按键会顺手把锁要回来，
  * 不用等游戏那边重新请求。
@@ -16,6 +19,7 @@
   "use strict";
 
   var GRACE = 800; // 按 Esc / 失焦之后多久内的丢锁算「有原因」
+  var SPIKE = 700; // 单个 mousemove 里超过这么多像素的位移当作异常尖峰（正常一次最多一两百）
   var RETRY = 2500; // 无缘无故丢锁后，多久内允许顺手把锁拿回来
 
   var lastEscape = 0;
@@ -90,6 +94,27 @@
     } catch (err) {}
   }
 
+  /* 鼠标尖峰过滤：有的机器（触控板误触、系统指针加速、指针被重新居中）会在一次事件里
+   * 甩出几千像素的 displacement，游戏直接当成一次转身，看起来就是「没动视角自己飞了」。
+   * 这里只拦明显不合理的单次位移，正常快速甩枪（一次几十到两三百）照常放过去。 */
+  var spikes = 0;
+  var lastSpike = 0;
+
+  function onMove(e) {
+    if (!document.pointerLockElement) return;
+    var dx = Math.abs(e.movementX || 0);
+    var dy = Math.abs(e.movementY || 0);
+    if (dx <= SPIKE && dy <= SPIKE) return;
+    spikes += 1;
+    var t = now();
+    if (t - lastSpike > 1000) {
+      console.log("[RuianLock] dropped a spike: movementX=" + e.movementX + " movementY=" + e.movementY +
+        " (total " + spikes + ")");
+    }
+    lastSpike = t;
+    e.stopImmediatePropagation();
+  }
+
   /* 记录每一种「有原因」的丢锁之前发生了什么 */
   function onKey(e) {
     if (e.key === "Escape" || e.keyCode === 27) lastEscape = now();
@@ -114,6 +139,7 @@
     document.addEventListener("mouseup", function () {
       buttonDown = false;
     }, true);
+    window.addEventListener("mousemove", onMove, true);
     ["mousedown", "keydown"].forEach(function (type) {
       document.addEventListener(type, relock, true);
     });
