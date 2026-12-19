@@ -168,6 +168,8 @@
     document.addEventListener("visibilitychange", function () {
       if (document.hidden) releaseAll();
     });
+    // 识别模块（ruian-aim.js）靠这个知道自己该不该读画面：连点器没开就别读
+    window.RuianAC = { on: function () { return enabled; } };
     console.log("[RuianAC] fixed 43 CPS ±30%, C toggles");
   }
 
