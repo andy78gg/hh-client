@@ -14,6 +14,9 @@
  * 另外对「说不清原因」的那一种做了补救：没有 Esc、没有失焦、也没人调 exitPointerLock，
  * 那就是浏览器自己收的。这种情况下 2.5 秒内你下一次真实点击/按键会顺手把锁要回来，
  * 不用等游戏那边重新请求。
+ *
+ * v4 加了一个只打控制台的延迟自检：开页面时打一行显卡名字（软件渲染会额外警告，
+ * 那台机器上视角一定是钝的），地址后面加 ?lat=1 再每秒打一次 fps / 平均帧 / 鼠标到下一帧的排队。
  */
 (function () {
   "use strict";
@@ -120,6 +123,70 @@
     if (e.key === "Escape" || e.keyCode === 27) lastEscape = now();
   }
 
+  /* ---------- 延迟自检：只打控制台，不动画面 ---------- */
+
+  /** 画面后面那块 GPU 是谁：软件渲染（SwiftShader / llvmpipe）时鼠标一定钝 */
+  function rendererName() {
+    try {
+      var cv = document.createElement("canvas");
+      var gl = cv.getContext("webgl2") || cv.getContext("webgl");
+      if (!gl) return "无 WebGL";
+      var ext = gl.getExtension("WEBGL_debug_renderer_info");
+      var name = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+      var lose = gl.getExtension("WEBGL_lose_context");
+      if (lose) lose.loseContext();
+      return String(name);
+    } catch (e) {
+      return "取不到";
+    }
+  }
+
+  /** ?lat=1：每秒一行 fps、平均帧、最慢帧，以及鼠标事件到下一帧开画的排队 */
+  function watchLatency() {
+    var last = 0;
+    var frames = 0;
+    var sum = 0;
+    var worst = 0;
+    var moved = 0;
+    var delaySum = 0;
+    var delayN = 0;
+    var since = performance.now();
+    document.addEventListener("mousemove", function (e) {
+      if (e.isTrusted) moved = performance.now();
+    }, true);
+    function tick(ts) {
+      if (last) {
+        var d = ts - last;
+        frames += 1;
+        sum += d;
+        if (d > worst) worst = d;
+      }
+      last = ts;
+      if (moved) {
+        delaySum += performance.now() - moved;
+        delayN += 1;
+        moved = 0;
+      }
+      var now2 = performance.now();
+      if (now2 - since >= 1000) {
+        console.log(
+          "[RuianLat] fps=" + ((frames * 1000) / (now2 - since)).toFixed(1) +
+            " 平均帧=" + (sum / Math.max(1, frames)).toFixed(1) + "ms" +
+            " 最慢=" + worst.toFixed(1) + "ms" +
+            (delayN ? " 鼠标→下一帧=" + (delaySum / delayN).toFixed(1) + "ms" : ""),
+        );
+        since = now2;
+        frames = 0;
+        sum = 0;
+        worst = 0;
+        delaySum = 0;
+        delayN = 0;
+      }
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  }
+
   function init() {
     document.addEventListener("keydown", onKey, true);
     window.addEventListener("blur", function () {
@@ -143,7 +210,15 @@
     ["mousedown", "keydown"].forEach(function (type) {
       document.addEventListener(type, relock, true);
     });
-    console.log("[RuianLock] watching pointer lock");
+    var gpu = rendererName();
+    console.log("[RuianLock] watching pointer lock · GPU: " + gpu);
+    if (/swiftshader|software|llvmpipe|basic render/i.test(gpu)) {
+      console.warn(
+        "[RuianLock] 浏览器在用软件渲染（没吃到显卡）：先在 chrome://gpu 里把硬件加速打开、" +
+          "更新显卡驱动，不然视角一定是钝的。",
+      );
+    }
+    if (/(?:^|[?&])lat=1(?:&|$)/.test(location.search)) watchLatency();
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
