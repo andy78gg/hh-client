@@ -1,7 +1,7 @@
 {
   "format": 2,
-  "id": "9599f848fb282a0491c62e90c37cde2f0ee4cc1b14cd88ccbf640c67eed69692",
-  "game": "26.3",
+  "id": "cacf44e1a7fdaaf81420a621f5b400538425127f2d92d636c1ae22cbbed749b8",
+  "game": "26.4.1",
   "release": true,
   "fast": {
     "runtime": "ruian.wasm-runtime.js",
@@ -22,8 +22,8 @@
     },
     {
       "path": "ruian-fast.wasm",
-      "size": 38095361,
-      "sha256": "27ae28afb5153fe62b614a1809202876561d0090f0d2c1428aa8512c49fcae62"
+      "size": 38972157,
+      "sha256": "cea459f36f53605eea69989d8abdd7ad4c23c0bc613adbb79b72874c22971240"
     },
     {
       "path": "mesher.wasm-runtime.js",
@@ -32,8 +32,8 @@
     },
     {
       "path": "mesher.wasm",
-      "size": 66649,
-      "sha256": "e1268df349648d408ed4c0837acf58a2cdc543d17f9e8de46af6a76664820987"
+      "size": 70022,
+      "sha256": "77162f1043d53eb39fe43d5f4bcc81982efa4d4cae5d1541659425d051e56e74"
     },
     {
       "path": "ruian.pack",
