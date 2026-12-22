@@ -6,6 +6,11 @@
 # build.json. The 38 MB module cannot go through the API, so it is built and
 # committed here instead.
 #
+# The pack is version-bound too: tools/update-pack.mjs rebuilds ruian.pack from
+# upstream's current pack and puts our own files (the CJK font, the crystal
+# textures, the title backdrop) back on top. Skipping it leaves a pack built for
+# the previous game in place, and the client throws while it loads textures.
+#
 # Trigger: a push that touches tools/update-request.txt, or Run workflow.
 name: Update client build
 
@@ -14,6 +19,7 @@ on:
   push:
     paths:
       - tools/update-request.txt
+      - tools/update-pack.mjs
 
 permissions:
   contents: write
@@ -31,6 +37,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Rebuild the resource pack on top of upstream's current one
+        run: node tools/update-pack.mjs
       - name: Fetch the upstream build, rebrand it, translate it
         run: node tools/update-build.mjs
       - name: Keep the wake-up hook the module looks up
@@ -39,12 +47,12 @@ jobs:
             perl -0pi -e 's/page\.ruianRunWoken = /page.incariRunWoken = page.ruianRunWoken = /' boot.js
           fi
       - name: Show what changed
-        run: git --no-pager diff --stat -- build.json boot.js
+        run: git --no-pager diff --stat -- build.json boot.js ruian.pack
       - name: Commit the build
         run: |
           git config user.name "ruian-build"
           git config user.email "ruian-build@users.noreply.github.com"
-          git add build.json boot.js ruian-fast.wasm ruian.wasm-runtime.js mesher.wasm mesher.wasm-runtime.js
+          git add build.json boot.js ruian.pack ruian-fast.wasm ruian.wasm-runtime.js mesher.wasm mesher.wasm-runtime.js
           if git diff --cached --quiet; then
             echo "The upstream build is already in place."
             exit 0
