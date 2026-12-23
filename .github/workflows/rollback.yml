@@ -1,0 +1,47 @@
+# Puts the last 26.3 build back, whole: manifest, module, loader, mesher, pack and boot.js,
+# taken from the commit just before the 26.4.1 update.
+#
+# Why: the published 26.4.1 build cannot finish a login. Every server answers with
+# DecoderException "Failed to decode packet 'clientbound/minecraft:login_finished'", which is the
+# login payload of another game version reaching a 26.4.1 decoder — the Via join path of the 26.4
+# port is broken in the build upstream publishes today (its own history fixes that area after the
+# release). Nothing is wrong with this page's rebrand, translation or pack.
+#
+# Trigger: push tools/rollback-request.txt. Do not run Update client build until upstream publishes
+# a build whose Via join works again; that workflow takes whatever is newest and would bring 26.4.1
+# straight back.
+name: Roll the build back to 26.3
+
+on:
+  push:
+    paths:
+      - tools/rollback-request.txt
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-build
+  cancel-in-progress: false
+
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Take the pre-26.4.1 build files from history
+        run: |
+          git fetch --depth 1 origin f11910ca09b2216fef1e7640075848e3dc6604a2
+          git checkout FETCH_HEAD -- build.json boot.js ruian.pack \
+            ruian-fast.wasm ruian.wasm-runtime.js mesher.wasm mesher.wasm-runtime.js
+      - name: Show what changed
+        run: |
+          git --no-pager diff --cached --stat
+          node -e "const b=require('./build.json');console.log('game',b.game,'id',b.id.slice(0,12))"
+      - name: Commit the rollback
+        run: |
+          git config user.name "ruian-build"
+          git config user.email "ruian-build@users.noreply.github.com"
+          git commit -m "Roll the build back to 26.3: 26.4.1 cannot decode login_finished"
+          git push
